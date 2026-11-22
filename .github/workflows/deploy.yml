@@ -1,0 +1,175 @@
+# Deploy automático da API (MinhaApi) na VPS
+#
+# A cada push na branch master:
+#   1. build  -> compila (dotnet publish dentro do Dockerfile), gera a imagem de produção
+#                e publica no GitHub Container Registry (ghcr.io)
+#   2. deploy -> copia o compose/scripts do banco para ~/agendamento na VPS, grava as
+#                credenciais a partir dos secrets, atualiza só o container "api" (e sobe o
+#                banco se necessário) e espera o healthcheck (/health, que testa o MySQL)
+#
+# Independente do deploy do portfólio: usa outra pasta (~/agendamento), outro projeto
+# Docker Compose ("agendamento") e não reinicia o Caddy nem o site principal.
+#
+# Rollback: Actions > Deploy API > Run workflow, informando a tag (SHA de um commit).
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   VPS_HOST, VPS_USER, VPS_SSH_KEY   acesso SSH (mesmos valores do portfólio)
+#   VPS_PORT, VPS_FINGERPRINT         opcionais
+#   MYSQL_PASSWORD                    senha do usuário da aplicação no MySQL
+#   MYSQL_ROOT_PASSWORD               senha do root do MySQL
+#   JWT_KEY                           chave de assinatura do JWT (>= 32 caracteres)
+#   ADMIN_EMAILS                      opcional: e-mails com perfil admin (separados por vírgula)
+name: Deploy API
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag da imagem a publicar (SHA de um commit). Vazio = commit atual.'
+        required: false
+        type: string
+
+concurrency:
+  group: deploy-agendamento-api
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ghcr.io/jeisiqueira/minhaapi-agendamentos
+  APP_DIR: agendamento
+  MYSQL_DATABASE: minhaapidb
+  MYSQL_USER: minhaapi
+
+jobs:
+  build:
+    name: Build e push da imagem
+    runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_dispatch' || inputs.tag == ''
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Em PR só valida a compilação; em push publica a imagem
+      - name: Build (e push) do estágio final
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: final
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy na VPS
+    needs: build
+    if: always() && !failure() && !cancelled() && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://api-agendamento.jeimilimendes.com.br/health
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Define a tag da imagem
+        id: vars
+        run: echo "tag=${{ inputs.tag || github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - name: Copia compose e scripts do banco para a VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          fingerprint: ${{ secrets.VPS_FINGERPRINT }}
+          source: 'deploy/docker-compose.prod.yml,deploy/mysql'
+          target: ${{ env.APP_DIR }}
+          strip_components: 1
+
+      - name: Atualiza a API na VPS
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          IMAGE: ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.tag }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_DIR: ${{ env.APP_DIR }}
+          DB_NAME: ${{ env.MYSQL_DATABASE }}
+          DB_USER: ${{ env.MYSQL_USER }}
+          DB_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          DB_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          JWT_KEY: ${{ secrets.JWT_KEY }}
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          fingerprint: ${{ secrets.VPS_FINGERPRINT }}
+          envs: IMAGE,GHCR_USER,GHCR_TOKEN,APP_DIR,DB_NAME,DB_USER,DB_PASSWORD,DB_ROOT_PASSWORD,JWT_KEY,ADMIN_EMAILS
+          script: |
+            set -eu
+            cd "$HOME/$APP_DIR"
+
+            for v in DB_PASSWORD DB_ROOT_PASSWORD JWT_KEY; do
+              eval "val=\${$v:-}"
+              [ -n "$val" ] || { echo "ERRO: secret do GitHub ausente para $v" >&2; exit 1; }
+            done
+
+            # Rede compartilhada com o Caddy do portfólio
+            docker network inspect edge > /dev/null 2>&1 || docker network create edge
+
+            # Credenciais: geradas a partir dos secrets, legíveis só pelo usuário de deploy
+            umask 077
+            printf 'MYSQL_DATABASE=%s\nMYSQL_USER=%s\nMYSQL_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\n' \
+              "$DB_NAME" "$DB_USER" "$DB_PASSWORD" "$DB_ROOT_PASSWORD" > .env.db
+            printf 'DB_NAME=%s\nDB_USER=%s\nDB_PASS=%s\nJWT_KEY=%s\nADMIN_EMAILS=%s\n' \
+              "$DB_NAME" "$DB_USER" "$DB_PASSWORD" "$JWT_KEY" "${ADMIN_EMAILS:-}" > .env.api
+
+            # Versão em uso fica gravada no .env (reinícios do servidor mantêm a mesma imagem)
+            touch .env
+            if grep -q '^API_IMAGE=' .env; then
+              sed -i "s|^API_IMAGE=.*|API_IMAGE=$IMAGE|" .env
+            else
+              echo "API_IMAGE=$IMAGE" >> .env
+            fi
+
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            DC="docker compose -f docker-compose.prod.yml"
+            $DC pull api
+            # Sobe/atualiza só banco e API (o banco só é recriado se a configuração dele mudar)
+            $DC up -d --no-build db api
+            docker logout ghcr.io
+
+            # Espera o healthcheck da API (que também testa a conexão com o MySQL)
+            CID=$($DC ps -q api)
+            STATUS=starting
+            for i in $(seq 1 45); do
+              STATUS=$(docker inspect -f '{{.State.Health.Status}}' "$CID" 2>/dev/null || echo starting)
+              [ "$STATUS" = "healthy" ] && break
+              sleep 2
+            done
+            echo "Status da API: $STATUS"
+            [ "$STATUS" = "healthy" ] || { $DC logs --tail 80 api db; exit 1; }
+
+            docker image prune -af --filter "until=72h" > /dev/null
+            echo "Deploy concluído: $IMAGE"

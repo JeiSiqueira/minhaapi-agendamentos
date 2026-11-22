@@ -1,0 +1,123 @@
+# =========================================================
+# Sistema de Agendamento - PRODUÇÃO (VPS)
+#
+# Fica em ~/agendamento na VPS, separado do portfólio (~/portfolio).
+# Os arquivos são copiados pelo GitHub Actions (MinhaApi e minhaapp-agendamentos).
+#
+#   db  : MySQL 8.4 com volume persistente (sem porta exposta)
+#   api : MinhaApi (.NET 8)               -> api-agendamento.<domínio>
+#   web : minhaapp-agendamentos (nginx)   -> agendamento.<domínio>
+#
+# O HTTPS é feito pelo Caddy do portfólio, que alcança "api" e "web"
+# pela rede Docker externa "edge" (aliases agendamento-api / agendamento-web).
+#
+# Arquivos gerados pelo deploy na VPS (NÃO versionar):
+#   .env      -> API_IMAGE / WEB_IMAGE (versões em uso)
+#   .env.db   -> credenciais do MySQL
+#   .env.api  -> credenciais da API (banco, JWT)
+#
+#   alias dca='docker compose -f docker-compose.prod.yml'
+# =========================================================
+name: agendamento
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    env_file: .env.db
+    environment:
+      TZ: UTC
+    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci']
+    volumes:
+      - db_data:/var/lib/mysql # dados persistentes (não apagar!)
+      # Scripts executados só na PRIMEIRA inicialização (volume vazio)
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - internal
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    logging: *logging
+
+  api:
+    image: ${API_IMAGE:-ghcr.io/jeisiqueira/minhaapi-agendamentos:latest}
+    restart: unless-stopped
+    env_file: .env.api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      DB_HOST: db
+      MYSQL_SERVER_VERSION: '8.4.0'
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://agendamento.jeimilimendes.com.br}
+    expose:
+      - '8080'
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      internal:
+      edge:
+        aliases:
+          - agendamento-api
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+          cpus: '0.50'
+    logging: *logging
+
+  web:
+    image: ${WEB_IMAGE:-ghcr.io/jeisiqueira/minhaapp-agendamentos:latest}
+    restart: unless-stopped
+    expose:
+      - '8080'
+    networks:
+      edge:
+        aliases:
+          - agendamento-web
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: '0.25'
+    logging: *logging
+
+networks:
+  # Rede só entre api e banco, sem acesso à internet
+  internal:
+    internal: true
+  # Rede compartilhada com o Caddy do portfólio (criada pelo deploy: docker network create edge)
+  edge:
+    external: true
+    name: edge
+
+volumes:
+  db_data:

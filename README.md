@@ -133,3 +133,35 @@ Suporte
 Boa sorte ao testar � se precisar de scripts de seed, migra��es EF ou docker-compose, eu gero para voc�.
 
 
+
+---
+
+## Produção (Docker + GitHub Actions)
+
+A API roda em produção em `https://api-agendamento.jeimilimendes.com.br`, junto com o MySQL,
+na mesma VPS do portfólio (pasta `~/agendamento`, projeto Compose `agendamento`).
+
+| Arquivo | Para quê |
+| --- | --- |
+| `Dockerfile` (target `final`) | Imagem de runtime .NET 8 Alpine, usuário não-root, healthcheck em `/health` |
+| `deploy/docker-compose.prod.yml` | MySQL + API + frontend em produção (HTTPS pelo Caddy do portfólio, rede `edge`) |
+| `deploy/mysql/init/` | Schema e catálogo inicial, aplicados só na primeira subida do banco |
+| `.github/workflows/deploy.yml` | Build, push para o GHCR e deploy na VPS a cada push na `master` |
+
+Variáveis de ambiente da API:
+
+| Variável | Descrição |
+| --- | --- |
+| `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` | Conexão com o MySQL (ou `DEFAULT_CONNECTION`) |
+| `JWT_KEY` | Chave de assinatura do JWT (mínimo 32 caracteres, obrigatória fora de Development) |
+| `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_EXPIRATION_HOURS` | Opcionais |
+| `ADMIN_EMAILS` | E-mails com perfil admin (separados por vírgula) |
+| `CORS_ORIGINS` | Origens permitidas (separadas por vírgula) |
+| `MYSQL_SERVER_VERSION` | Opcional: fixa a versão do MySQL (evita autodetecção no start) |
+
+Secrets do GitHub usados pelo workflow: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`
+(opcionais `VPS_PORT`, `VPS_FINGERPRINT`), `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`,
+`JWT_KEY` e, opcionalmente, `ADMIN_EMAILS`.
+
+> A senha do root do MySQL só é aplicada na primeira inicialização do volume `db_data`.
+> Não rode `docker compose down -v` em produção: isso apaga o banco.
