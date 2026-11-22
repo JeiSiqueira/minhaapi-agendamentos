@@ -9,6 +9,7 @@ public interface IAgendamentoRepository
 {
     IEnumerable<Agendamento> Listar();
     Agendamento? ObterPorIdComIncludes(Guid id);
+    IEnumerable<Agendamento> ObterPorUsuario(Guid usuarioId);
     Task AddAsync(Agendamento agendamento);
     void Add(Agendamento agendamento);
     void Remove(Guid id);

@@ -12,4 +12,5 @@ public interface IUsuarioService
     UsuarioResponseDto? Atualizar(UsuarioUpdateDto dto);
     bool Remover(Guid id);
     IEnumerable<UsuarioResponseDto> Listar();
+    Task<UsuarioResponseDto?> AutenticarAsync(UsuarioLoginDto dto);
 }

@@ -17,10 +17,23 @@ public class AgendamentosController : ControllerBase
     }
 
     [HttpGet]
-    public IActionResult Listar()
+    public IActionResult Listar([FromQuery] Guid? usuarioId)
     {
+        if (usuarioId.HasValue)
+        {
+            var ags = _service.ObterPorUsuario(usuarioId.Value);
+            return Ok(ags);
+        }
+
         var agendamentos = _service.Listar();
         return Ok(agendamentos);
+    }
+
+    [HttpGet("usuario/{usuarioId}")]
+    public IActionResult ListarPorUsuario(Guid usuarioId)
+    {
+        var ags = _service.ObterPorUsuario(usuarioId);
+        return Ok(ags);
     }
 
     [HttpGet("{id}")]

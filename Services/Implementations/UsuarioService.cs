@@ -92,4 +92,20 @@ public class UsuarioService : IUsuarioService
             Email = u.Email
         }).ToList();
     }
+
+    public async Task<UsuarioResponseDto?> AutenticarAsync(UsuarioLoginDto dto)
+    {
+        var u = await _repository.ObterPorEmailAsync(dto.Email);
+        if (u == null) return null;
+
+        // senha armazenada em texto por enquanto — comparar diretamente
+        if (u.Senha != dto.Senha) return null;
+
+        return new UsuarioResponseDto
+        {
+            Id = u.Id,
+            Nome = u.Nome,
+            Email = u.Email
+        };
+    }
 }

@@ -29,6 +29,7 @@ namespace MinhaApi.Services.Implementations
             {
                 Id = a.Id,
                 Data = a.Data,
+                UsuarioId = a.UsuarioId,
                 Cliente = a.Usuario != null ? a.Usuario.Nome : string.Empty,
                 Servico = a.Servico != null ? a.Servico.Nome : string.Empty,
                 Profissional = a.Profissional != null ? a.Profissional.Nome : string.Empty
@@ -67,6 +68,7 @@ namespace MinhaApi.Services.Implementations
             {
                 Id = agendamento.Id,
                 Data = agendamento.Data,
+                UsuarioId = agendamento.UsuarioId,
                 Cliente = criado?.Usuario?.Nome ?? string.Empty,
                 Servico = criado?.Servico?.Nome ?? string.Empty,
                 Profissional = criado?.Profissional?.Nome ?? string.Empty
@@ -82,6 +84,7 @@ namespace MinhaApi.Services.Implementations
             {
                 Id = ag.Id,
                 Data = ag.Data,
+                UsuarioId = ag.UsuarioId,
                 Cliente = ag.Usuario?.Nome ?? string.Empty,
                 Servico = ag.Servico?.Nome ?? string.Empty,
                 Profissional = ag.Profissional?.Nome ?? string.Empty
@@ -120,10 +123,26 @@ namespace MinhaApi.Services.Implementations
             {
                 Id = atualizado!.Id,
                 Data = atualizado.Data,
+                UsuarioId = atualizado.UsuarioId,
                 Cliente = atualizado.Usuario?.Nome ?? string.Empty,
                 Servico = atualizado.Servico?.Nome ?? string.Empty,
                 Profissional = atualizado.Profissional?.Nome ?? string.Empty
             };
+        }
+
+        public IEnumerable<AgendamentoResponseDto> ObterPorUsuario(Guid usuarioId)
+        {
+            var lista = _repository.ObterPorUsuario(usuarioId);
+
+            return lista.Select(a => new AgendamentoResponseDto
+            {
+                Id = a.Id,
+                Data = a.Data,
+                UsuarioId = a.UsuarioId,
+                Cliente = a.Usuario != null ? a.Usuario.Nome : string.Empty,
+                Servico = a.Servico != null ? a.Servico.Nome : string.Empty,
+                Profissional = a.Profissional != null ? a.Profissional.Nome : string.Empty
+            }).ToList();
         }
     }
 }

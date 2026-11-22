@@ -22,6 +22,15 @@ public class UsuariosController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
+    [HttpPost("login")]
+    public async Task<IActionResult> Login(UsuarioLoginDto dto)
+    {
+        var user = await _service.AutenticarAsync(dto);
+        if (user == null) return Unauthorized(new { message = "Credenciais inválidas" });
+
+        return Ok(new { usuarioId = user.Id, nome = user.Nome, email = user.Email });
+    }
+
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(Guid id)
     {

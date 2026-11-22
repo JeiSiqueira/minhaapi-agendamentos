@@ -33,6 +33,17 @@ public class AgendamentoRepository : IAgendamentoRepository
             .FirstOrDefault(a => a.Id == id);
     }
 
+    public IEnumerable<Agendamento> ObterPorUsuario(Guid usuarioId)
+    {
+        return _context.Agendamentos
+            .Where(a => a.UsuarioId == usuarioId)
+            .Include(a => a.Usuario)
+            .Include(a => a.Servico)
+            .Include(a => a.Profissional)
+            .AsNoTracking()
+            .ToList();
+    }
+
     public async Task AddAsync(Agendamento agendamento)
     {
         _context.Agendamentos.Add(agendamento);
