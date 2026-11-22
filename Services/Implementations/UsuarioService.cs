@@ -15,6 +15,11 @@ public class UsuarioService : IUsuarioService
     private readonly AppDbContext _context;
     private readonly IUsuarioRepository _repository;
 
+    private const int WorkFactor = 11;
+
+    private static bool SenhaEstaComHash(string senha) =>
+        senha.StartsWith("$2a$") || senha.StartsWith("$2b$") || senha.StartsWith("$2y$");
+
     public UsuarioService(AppDbContext context, IUsuarioRepository repository)
     {
         _context = context;
@@ -23,12 +28,16 @@ public class UsuarioService : IUsuarioService
 
     public UsuarioResponseDto Criar(UsuarioCreateDto dto)
     {
+        var email = dto.Email.Trim();
+        if (_context.Usuarios.Any(u => u.Email == email && !u.IsDeleted))
+            throw new InvalidOperationException("Já existe um usuário cadastrado com este e-mail.");
+
         var usuario = new Usuario
         {
             Id = Guid.NewGuid(),
-            Nome = dto.Nome,
-            Email = dto.Email,
-            Senha = dto.Senha, // TODO: hashing
+            Nome = dto.Nome.Trim(),
+            Email = email,
+            Senha = BCrypt.Net.BCrypt.HashPassword(dto.Senha, WorkFactor),
             IsDeleted = false
         };
 
@@ -95,11 +104,21 @@ public class UsuarioService : IUsuarioService
 
     public async Task<UsuarioResponseDto?> AutenticarAsync(UsuarioLoginDto dto)
     {
-        var u = await _repository.ObterPorEmailAsync(dto.Email);
+        var u = await _repository.ObterPorEmailAsync(dto.Email.Trim());
         if (u == null) return null;
 
-        // senha armazenada em texto por enquanto — comparar diretamente
-        if (u.Senha != dto.Senha) return null;
+        if (SenhaEstaComHash(u.Senha))
+        {
+            if (!BCrypt.Net.BCrypt.Verify(dto.Senha, u.Senha)) return null;
+        }
+        else
+        {
+            // Compatibilidade com usuários antigos (senha em texto puro):
+            // valida uma última vez e já regrava a senha com hash BCrypt
+            if (u.Senha != dto.Senha) return null;
+            u.Senha = BCrypt.Net.BCrypt.HashPassword(dto.Senha, WorkFactor);
+            await _context.SaveChangesAsync();
+        }
 
         return new UsuarioResponseDto
         {

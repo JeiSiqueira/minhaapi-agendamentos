@@ -11,6 +11,7 @@ namespace MinhaApi.Services.Interfaces
         AgendamentoResponseDto? ObterPorId(Guid id);
         bool Remover(Guid id);
         AgendamentoResponseDto? Atualizar(AgendamentoUpdateDto dto);
-    IEnumerable<AgendamentoResponseDto> ObterPorUsuario(Guid usuarioId);
+        IEnumerable<AgendamentoResponseDto> ObterPorUsuario(Guid usuarioId);
+        IEnumerable<HorarioOcupadoDto> ObterHorariosOcupados(int profissionalId, DateTime inicio, DateTime fim);
     }
 }

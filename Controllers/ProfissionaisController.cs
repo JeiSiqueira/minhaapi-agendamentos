@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using MinhaApi.DTOs.Profissional;
 using MinhaApi.Services.Interfaces;
 
@@ -26,6 +27,7 @@ public class ProfissionaisController : ControllerBase
         return Ok(p);
     }
 
+    [Authorize(Policy = "Admin")]
     [HttpPost]
     public IActionResult Criar(ProfissionalResponseDto dto)
     {
@@ -33,6 +35,7 @@ public class ProfissionaisController : ControllerBase
         return CreatedAtAction(nameof(ObterPorId), new { id = created.Id }, created);
     }
 
+    [Authorize(Policy = "Admin")]
     [HttpPut]
     public IActionResult Atualizar(ProfissionalUpdateDto dto)
     {
@@ -41,6 +44,7 @@ public class ProfissionaisController : ControllerBase
         return Ok(updated);
     }
 
+    [Authorize(Policy = "Admin")]
     [HttpDelete("{id}")]
     public IActionResult Remover(int id)
     {
