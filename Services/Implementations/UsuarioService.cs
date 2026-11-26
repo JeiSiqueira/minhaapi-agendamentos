@@ -1,4 +1,4 @@
-﻿using MinhaApi.Data;
+using MinhaApi.Data;
 using MinhaApi.DTOs.Usuario;
 using MinhaApi.Models;
 using MinhaApi.Repositories.Interfaces;
@@ -37,6 +37,9 @@ public class UsuarioService : IUsuarioService
             Id = Guid.NewGuid(),
             Nome = dto.Nome.Trim(),
             Email = email,
+            // A senha nunca é armazenada em texto: guardamos apenas o hash BCrypt.
+            // O "salt" é gerado automaticamente e fica embutido no próprio hash,
+            // por isso dois usuários com a mesma senha têm hashes diferentes.
             Senha = BCrypt.Net.BCrypt.HashPassword(dto.Senha, WorkFactor),
             IsDeleted = false
         };

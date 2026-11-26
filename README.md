@@ -1,138 +1,174 @@
-# MinhaApi
+# MinhaApi â€” Agendamentos (Back-end)
 
-API de agendamentos com .NET 8 e MySQL.
+API REST para um sistema de agendamento de salÃ£o de beleza, desenvolvida em C# com .NET 8 e MySQL.
 
-Resumo do projeto
-- CRUD básico para Usuários, Serviços, Profissionais e Agendamentos.
-- Soft delete implementado para Usuários, Serviços e Profissionais (`IsDeleted`).
-- Separação em camadas: Controllers ? Services ? Repositories ? DbContext (AppDbContext).
-- Mapeamento EF Core via `OnModelCreating` para usar nomes de tabelas/colunas em minúsculas (compatível com o schema MySQL fornecido).
+A API permite gerenciar usuÃ¡rios, serviÃ§os, profissionais e agendamentos, com arquitetura em camadas, soft delete e documentaÃ§Ã£o via Swagger.
 
-Como rodar localmente
-1. Configurar variáveis/connection string
-- Arquivo `appsettings.json` contém `DefaultConnection`. Atualize se necessário:
+> **Front-end:** [minhaapp-agendamentos](https://github.com/JeiSiqueira/minhaapp-agendamentos) (React + TypeScript)
+
+<!-- Adicione aqui uma captura de tela do Swagger:
+![Swagger](docs/swagger.png)
+-->
+
+## Tecnologias
+
+- C#
+- .NET 8
+- ASP.NET Core Web API
+- Entity Framework Core
+- MySQL
+- BCrypt
+- Swagger / OpenAPI
+- Postman
+- Git / GitHub
+
+## Funcionalidades
+
+- Cadastro e login de usuÃ¡rios, com senhas armazenadas como hash (BCrypt)
+- CRUD de **UsuÃ¡rios**, **ServiÃ§os**, **Profissionais** e **Agendamentos**
+- Soft delete (`IsDeleted`) para UsuÃ¡rios, ServiÃ§os e Profissionais
+- ValidaÃ§Ã£o das chaves estrangeiras antes de criar um agendamento (usuÃ¡rio, serviÃ§o e profissional precisam existir)
+- Mapeamento no EF Core (`OnModelCreating`) com nomes de tabelas e colunas em minÃºsculas, compatÃ­vel com o schema MySQL
+- Carregamento automÃ¡tico de variÃ¡veis de ambiente a partir de um arquivo `.env`
+- DocumentaÃ§Ã£o interativa com Swagger (ambiente de desenvolvimento)
+- ColeÃ§Ã£o do Postman incluÃ­da no repositÃ³rio
+
+## Arquitetura
+
+O projeto Ã© organizado em camadas, separando as responsabilidades da aplicaÃ§Ã£o:
+
+```
+Controllers â†’ Services â†’ Repositories â†’ DbContext (AppDbContext)
+```
+
+- **Controllers:** recebem as requisiÃ§Ãµes HTTP e retornam as respostas
+- **Services:** concentram as regras de negÃ³cio e validaÃ§Ãµes
+- **Repositories:** acesso aos dados
+- **AppDbContext:** configuraÃ§Ã£o do EF Core e mapeamento com o MySQL
+
+## Endpoints
+
+### UsuÃ¡rios
+
+| MÃ©todo | Rota | DescriÃ§Ã£o |
+|--------|------|-----------|
+| GET | `/api/usuarios` | Lista usuÃ¡rios (nÃ£o deletados) |
+| GET | `/api/usuarios/{id}` | Busca usuÃ¡rio por id |
+| POST | `/api/usuarios` | Cria usuÃ¡rio (a senha Ã© salva como hash) |
+| POST | `/api/usuarios/login` | Valida as credenciais e retorna os dados do usuÃ¡rio |
+| PUT | `/api/usuarios` | Atualiza usuÃ¡rio |
+| DELETE | `/api/usuarios/{id}` | Soft delete (`IsDeleted = true`) |
+
+### ServiÃ§os
+
+| MÃ©todo | Rota | DescriÃ§Ã£o |
+|--------|------|-----------|
+| GET | `/api/servicos` | Lista serviÃ§os (nÃ£o deletados) |
+| GET | `/api/servicos/{id}` | Busca serviÃ§o por id |
+| POST | `/api/servicos` | Cria serviÃ§o |
+| PUT | `/api/servicos` | Atualiza serviÃ§o |
+| DELETE | `/api/servicos/{id}` | Soft delete |
+
+### Profissionais
+
+| MÃ©todo | Rota | DescriÃ§Ã£o |
+|--------|------|-----------|
+| GET | `/api/profissionais` | Lista profissionais (nÃ£o deletados) |
+| GET | `/api/profissionais/{id}` | Busca profissional por id |
+| POST | `/api/profissionais` | Cria profissional |
+| PUT | `/api/profissionais` | Atualiza profissional |
+| DELETE | `/api/profissionais/{id}` | Soft delete |
+
+### Agendamentos
+
+| MÃ©todo | Rota | DescriÃ§Ã£o |
+|--------|------|-----------|
+| GET | `/api/Agendamentos` | Lista agendamentos |
+| GET | `/api/Agendamentos/{id}` | Busca agendamento por id |
+| POST | `/api/Agendamentos` | Cria agendamento |
+| PUT | `/api/Agendamentos` | Atualiza agendamento |
+| DELETE | `/api/Agendamentos/{id}` | Remove agendamento |
+
+## Banco de dados
+
+- MySQL com Entity Framework Core
+- O script `sql/schema_mysql.sql` contÃ©m o DDL usado para criar o banco
+- `Usuario.Id` Ã© do tipo `Guid` (armazenado como `binary(16)`); `Servico.Id` e `Profissional.Id` sÃ£o `int`
+
+## Como executar
+
+### PrÃ©-requisitos
+
+- [.NET 8 SDK](https://dotnet.microsoft.com/download)
+- MySQL
+- Git
+
+### Passo a passo
+
+1. Clone o repositÃ³rio:
+
+```bash
+git clone https://github.com/JeiSiqueira/minhaapi-agendamentos.git
+cd minhaapi-agendamentos
+```
+
+2. Crie o banco de dados executando o script `sql/schema_mysql.sql` no MySQL.
+
+3. Configure a conexÃ£o com o banco. A forma recomendada Ã© criar um arquivo `.env` na raiz do projeto (jÃ¡ incluÃ­do no `.gitignore`):
+
+```env
+DB_HOST=localhost
+DB_NAME=minhaapidb
+DB_USER=root
+DB_PASS=sua_senha
+```
+
+O `Program.cs` carrega o `.env` automaticamente, sem sobrescrever variÃ¡veis de ambiente jÃ¡ existentes.
+
+Como alternativa, ajuste a connection string no `appsettings.json`:
 
 ```json
 "ConnectionStrings": {
-  "DefaultConnection": "Server=localhost;Database=minhaapidb;User=root;Password=Dev@2025#MySQL;"
+  "DefaultConnection": "Server=localhost;Database=minhaapidb;User=root;Password=sua_senha;"
 }
 ```
 
-2. Subir a aplicação
-- No terminal do projeto:
+> Nunca faÃ§a commit de senhas reais. Use apenas o `.env` ou variÃ¡veis de ambiente.
 
-```sh
+4. Execute a API:
+
+```bash
+dotnet run
+```
+
+No PowerShell, para rodar em ambiente de desenvolvimento:
+
+```powershell
 $env:ASPNETCORE_ENVIRONMENT="Development"
 dotnet run
 ```
 
-3. Swagger (UI) para testar
-- Em ambiente de desenvolvimento o Swagger é habilitado.
-- URL (exemplo): `https://localhost:5138/swagger` (a porta pode variar; verifique saída do `dotnet run`).
+## DocumentaÃ§Ã£o e testes
 
-4. Postman
-- Coleção Postman disponível em `postman/MinhaApi.postman_collection.json` no repositório.
-- Importe a coleção no Postman e altere a variável `baseUrl` se necessário.
+- **Swagger:** em ambiente de desenvolvimento, acesse `https://localhost:{porta}/swagger`. A porta aparece na saÃ­da do `dotnet run`.
+- **Postman:** importe a coleÃ§Ã£o `postman/MinhaApi.postman_collection.json` e altere a variÃ¡vel `baseUrl`, se necessÃ¡rio.
 
-Carregar variáveis de ambiente (.env)
-- O `Program.cs` já lê um arquivo `.env` na raiz do projeto (sem sobrescrever variáveis de ambiente existentes). Para usar, crie `.env` com as variáveis descritas abaixo.
+### Fluxo para testar um agendamento
 
-Opções para carregar variáveis (exemplos):
+1. Crie um usuÃ¡rio, um serviÃ§o e um profissional
+2. Use os IDs retornados para criar o agendamento (a API valida as chaves estrangeiras antes de inserir)
 
-- Usar `.env` (recomendado)
-  - Coloque `.env` na raiz do projeto (já incluído no `.gitignore`). Depois apenas rode `dotnet run` — o `Program.cs` irá carregar automaticamente.
+## Melhorias futuras
 
-- PowerShell (sessão atual)
-```powershell
-$env:DB_HOST = "localhost"
-$env:DB_NAME = "minhaapidb"
-$env:DB_USER = "root"
-$env:DB_PASS = "Dev@2025#MySQL"
-dotnet run
-```
+- Testes automatizados (xUnit)
+- EF Core Migrations
 
-- Bash / Linux / macOS (sessão atual)
-```bash
-export DB_HOST=localhost
-export DB_NAME=minhaapidb
-export DB_USER=root
-export DB_PASS='Dev@2025#MySQL'
-dotnet run
-```
+## Autora
 
-- Carregar `.env` em Bash
-```bash
-set -a
-source .env
-set +a
-dotnet run
-```
+**Jeimili Siqueira Mendes**
+[GitHub](https://github.com/JeiSiqueira) | [LinkedIn](https://www.linkedin.com/in/jeimili-siqueira)
 
-- VSCode (launch.json) — exemplo de configuração de depuração
-```json
-{
-  "version": "0.2.0",
-  "configurations": [
-    {
-      "name": ".NET Core Launch (web)",
-      "type": "coreclr",
-      "request": "launch",
-      "preLaunchTask": "build",
-      "program": "${workspaceFolder}/bin/Debug/net8.0/MinhaApi.dll",
-      "args": [],
-      "envFile": "${workspaceFolder}/.env",
-      "cwd": "${workspaceFolder}",
-      "stopAtEntry": false
-    }
-  ]
-}
-```
-
-Rotas disponíveis
-- Usuarios
-  - GET  /api/usuarios          — lista usuários (não deletados)
-  - GET  /api/usuarios/{id}     — obter usuário por id
-  - POST /api/usuarios          — criar usuário
-  - PUT  /api/usuarios          — atualizar usuário
-  - DELETE /api/usuarios/{id}   — soft delete (IsDeleted = true)
-
-- Servicos
-  - GET  /api/servicos          — lista serviços (não deletados)
-  - GET  /api/servicos/{id}     — obter serviço por id
-  - POST /api/servicos          — criar serviço
-  - PUT  /api/servicos          — atualizar serviço
-  - DELETE /api/servicos/{id}   — soft delete
-
-- Profissionais
-  - GET  /api/profissionais     — lista profissionais (não deletados)
-  - GET  /api/profissionais/{id}— obter profissional por id
-  - POST /api/profissionais     — criar profissional
-  - PUT  /api/profissionais     — atualizar profissional
-  - DELETE /api/profissionais/{id} — soft delete
-
-- Agendamentos
-  - GET  /api/Agendamentos      — lista agendamentos
-  - GET  /api/Agendamentos/{id} — obter agendamento por id
-  - POST /api/Agendamentos      — criar agendamento
-  - PUT  /api/Agendamentos      — atualizar agendamento
-  - DELETE /api/Agendamentos/{id} — remover agendamento
-
-Observações importantes
-- IDs: `Usuario.Id` é `Guid` (armazenado como `binary(16)` no MySQL). `Servico.Id` e `Profissional.Id` são `int`.
-- Antes de criar um agendamento, crie um usuário, serviço e profissional e use os IDs retornados (o serviço valida FKs antes de inserir).
-- Senhas: atualmente armazenadas em texto. Para produção, implemente hashing (BCrypt/Argon2) e endpoints de autenticação.
-- SQL schema: se precisar recriar o banco, há um arquivo `sql/schema_mysql.sql` com o DDL usado originalmente.
-
-Arquitetura e estudo
-- Pontos para estudar: ASP.NET Core, EF Core, DI, Repository pattern, DTOs, migrations, testes (xUnit), Docker, JWT.
-
-Suporte
-- Arquivo Postman: `postman/MinhaApi.postman_collection.json`
-- Swagger UI: `https://localhost:{porta}/swagger` (verifique porta após rodar a API)
-
-Boa sorte ao testar — se precisar de scripts de seed, migrações EF ou docker-compose, eu gero para você.
-
-
+Projeto desenvolvido para estudo, prÃ¡tica e construÃ§Ã£o de portfÃ³lio profissional, com foco em APIs REST com C# e .NET e integraÃ§Ã£o com banco de dados relacional.
 
 ---
 
