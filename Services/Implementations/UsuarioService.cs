@@ -1,35 +1,35 @@
-using MinhaApi.Data;
 using MinhaApi.DTOs.Usuario;
 using MinhaApi.Models;
 using MinhaApi.Repositories.Interfaces;
+using MinhaApi.Services.Auth;
 using MinhaApi.Services.Interfaces;
-using System;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Collections.Generic;
 
 namespace MinhaApi.Services.Implementations;
 
 public class UsuarioService : IUsuarioService
 {
-    private readonly AppDbContext _context;
     private readonly IUsuarioRepository _repository;
 
-    private const int WorkFactor = 11;
-
-    private static bool SenhaEstaComHash(string senha) =>
-        senha.StartsWith("$2a$") || senha.StartsWith("$2b$") || senha.StartsWith("$2y$");
-
-    public UsuarioService(AppDbContext context, IUsuarioRepository repository)
+    public UsuarioService(IUsuarioRepository repository)
     {
-        _context = context;
         _repository = repository;
+    }
+
+    private static UsuarioResponseDto ParaDto(Usuario u) => new() { Id = u.Id, Nome = u.Nome, Email = u.Email };
+
+    public IEnumerable<UsuarioResponseDto> Listar() =>
+        _repository.Listar().Select(ParaDto).ToList();
+
+    public async Task<UsuarioResponseDto?> ObterPorIdAsync(Guid id)
+    {
+        var usuario = await _repository.ObterPorIdAsync(id);
+        return usuario == null ? null : ParaDto(usuario);
     }
 
     public UsuarioResponseDto Criar(UsuarioCreateDto dto)
     {
         var email = dto.Email.Trim();
-        if (_context.Usuarios.Any(u => u.Email == email && !u.IsDeleted))
+        if (_repository.EmailEmUso(email))
             throw new InvalidOperationException("Já existe um usuário cadastrado com este e-mail.");
 
         var usuario = new Usuario
@@ -37,97 +37,47 @@ public class UsuarioService : IUsuarioService
             Id = Guid.NewGuid(),
             Nome = dto.Nome.Trim(),
             Email = email,
-            // A senha nunca é armazenada em texto: guardamos apenas o hash BCrypt.
-            // O "salt" é gerado automaticamente e fica embutido no próprio hash,
-            // por isso dois usuários com a mesma senha têm hashes diferentes.
-            Senha = BCrypt.Net.BCrypt.HashPassword(dto.Senha, WorkFactor),
-            IsDeleted = false
+            Senha = SenhaHasher.Gerar(dto.Senha)
         };
 
-        _repository.AddAsync(usuario).GetAwaiter().GetResult();
-
-        return new UsuarioResponseDto
-        {
-            Id = usuario.Id,
-            Nome = usuario.Nome,
-            Email = usuario.Email
-        };
-    }
-
-    public async Task<UsuarioResponseDto?> ObterPorIdAsync(Guid id)
-    {
-        var u = await _repository.ObterPorIdAsync(id);
-        if (u == null) return null;
-
-        return new UsuarioResponseDto
-        {
-            Id = u.Id,
-            Nome = u.Nome,
-            Email = u.Email
-        };
+        _repository.Add(usuario);
+        return ParaDto(usuario);
     }
 
     public UsuarioResponseDto? Atualizar(UsuarioUpdateDto dto)
     {
-        var u = _context.Usuarios.Find(dto.Id);
-        if (u == null || u.IsDeleted) return null;
+        var usuario = _repository.ObterPorId(dto.Id);
+        if (usuario == null) return null;
 
-        u.Nome = dto.Nome;
-        u.Email = dto.Email;
+        usuario.Nome = dto.Nome.Trim();
+        usuario.Email = dto.Email.Trim();
 
-        _context.Usuarios.Update(u);
-        _context.SaveChanges();
-
-        return new UsuarioResponseDto
-        {
-            Id = u.Id,
-            Nome = u.Nome,
-            Email = u.Email
-        };
+        _repository.Update(usuario);
+        return ParaDto(usuario);
     }
 
     public bool Remover(Guid id)
     {
-        var u = _context.Usuarios.Find(id);
-        if (u == null || u.IsDeleted) return false;
+        if (_repository.ObterPorId(id) == null) return false;
 
         _repository.RemoveSoft(id);
         return true;
     }
 
-    public IEnumerable<UsuarioResponseDto> Listar()
-    {
-        return _repository.Listar().Select(u => new UsuarioResponseDto
-        {
-            Id = u.Id,
-            Nome = u.Nome,
-            Email = u.Email
-        }).ToList();
-    }
-
     public async Task<UsuarioResponseDto?> AutenticarAsync(UsuarioLoginDto dto)
     {
-        var u = await _repository.ObterPorEmailAsync(dto.Email.Trim());
-        if (u == null) return null;
+        var usuario = await _repository.ObterPorEmailAsync(dto.Email.Trim());
+        if (usuario == null) return null;
 
-        if (SenhaEstaComHash(u.Senha))
-        {
-            if (!BCrypt.Net.BCrypt.Verify(dto.Senha, u.Senha)) return null;
-        }
-        else
-        {
-            // Compatibilidade com usuários antigos (senha em texto puro):
-            // valida uma última vez e já regrava a senha com hash BCrypt
-            if (u.Senha != dto.Senha) return null;
-            u.Senha = BCrypt.Net.BCrypt.HashPassword(dto.Senha, WorkFactor);
-            await _context.SaveChangesAsync();
-        }
+        if (SenhaHasher.EstaComHash(usuario.Senha))
+            return SenhaHasher.Verificar(dto.Senha, usuario.Senha) ? ParaDto(usuario) : null;
 
-        return new UsuarioResponseDto
-        {
-            Id = u.Id,
-            Nome = u.Nome,
-            Email = u.Email
-        };
+        // Usuários criados antes do BCrypt têm a senha em texto puro:
+        // confere uma última vez e já grava o hash no lugar.
+        if (usuario.Senha != dto.Senha) return null;
+
+        usuario.Senha = SenhaHasher.Gerar(dto.Senha);
+        await _repository.UpdateAsync(usuario);
+        return ParaDto(usuario);
     }
 }

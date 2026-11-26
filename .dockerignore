@@ -11,8 +11,6 @@
 *.md
 deploy/
 postman/
-sql/
-*.postman_collection.json
-MinhaApi.http
 Dockerfile
 .dockerignore
+docker-compose*.yml

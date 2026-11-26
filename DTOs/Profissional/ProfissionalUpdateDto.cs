@@ -1,7 +1,6 @@
 namespace MinhaApi.DTOs.Profissional;
 
-public class ProfissionalUpdateDto
+public class ProfissionalUpdateDto : ProfissionalCreateDto
 {
     public int Id { get; set; }
-    public string Nome { get; set; } = string.Empty;
 }

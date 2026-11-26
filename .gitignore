@@ -1,64 +1,35 @@
 # Build
 bin/
 obj/
+publish/
+*.dll
+*.nupkg
 
-# VSCode
-.vscode/
-
-# Visual Studio
+# IDEs
 .vs/
+.vscode/
+.idea/
 *.user
 *.suo
 *.userosscache
 *.sln.docstates
-
-# Rider
-.idea/
-
-# Publish output
-publish/
-
-# NuGet
-*.nupkg
-.nuget/
-
-# EF Core Migrations
-Migrations/
-
-# Database files
-*.db
-*.mdf
-*.ldf
-
-# Logs
-*.log
-
-# Temporary files
-*.tmp
-*.temp
-~$*
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Environment and secrets
-.env
-appsettings.Secrets.json
-
-# JetBrains Rider
-.idea/
-
-# Resharper
 _ReSharper*/
 *.[Rr]e[Ss]harper
 
-# Coverage
+# Segredos e configuração local
+.env
+appsettings.Secrets.json
+
+# Banco local, logs e temporários
+*.db
+*.mdf
+*.ldf
+*.log
+*.tmp
+*.temp
+~$*
 coverage*/
 
-# Dotnet user-specific files
-*.vcxproj.user
-
-# Ignore compiled dlls
-*.dll
-
+# Sistema operacional
+.DS_Store
+Thumbs.db

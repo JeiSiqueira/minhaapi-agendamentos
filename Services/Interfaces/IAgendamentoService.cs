@@ -1,17 +1,16 @@
 ﻿using MinhaApi.DTOs.Agendamento;
-using System.Collections.Generic;
-using System;
 
-namespace MinhaApi.Services.Interfaces
+namespace MinhaApi.Services.Interfaces;
+
+public interface IAgendamentoService
 {
-    public interface IAgendamentoService
-    {
-        IEnumerable<AgendamentoResponseDto> Listar();
-        AgendamentoResponseDto Criar(AgendamentoCreateDto dto);
-        AgendamentoResponseDto? ObterPorId(Guid id);
-        bool Remover(Guid id);
-        AgendamentoResponseDto? Atualizar(AgendamentoUpdateDto dto);
-        IEnumerable<AgendamentoResponseDto> ObterPorUsuario(Guid usuarioId);
-        IEnumerable<HorarioOcupadoDto> ObterHorariosOcupados(int profissionalId, DateTime inicio, DateTime fim);
-    }
+    IEnumerable<AgendamentoResponseDto> Listar();
+    IEnumerable<AgendamentoResponseDto> ObterPorUsuario(Guid usuarioId);
+    AgendamentoResponseDto? ObterPorId(Guid id);
+    AgendamentoResponseDto Criar(AgendamentoCreateDto dto);
+    AgendamentoResponseDto? Atualizar(AgendamentoUpdateDto dto);
+    bool Remover(Guid id);
+
+    /// <summary>Intervalos já reservados na agenda de um profissional, sem dados de clientes.</summary>
+    IEnumerable<HorarioOcupadoDto> ObterHorariosOcupados(int profissionalId, DateTime inicio, DateTime fim);
 }

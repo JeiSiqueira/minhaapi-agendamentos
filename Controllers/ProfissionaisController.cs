@@ -1,10 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using MinhaApi.Configuration;
 using MinhaApi.DTOs.Profissional;
 using MinhaApi.Services.Interfaces;
 
 namespace MinhaApi.Controllers;
 
+/// <summary>Profissionais da equipe. Leitura pública; cadastro e alterações só para administradores.</summary>
 [ApiController]
 [Route("api/profissionais")]
 public class ProfissionaisController : ControllerBase
@@ -22,34 +24,28 @@ public class ProfissionaisController : ControllerBase
     [HttpGet("{id}")]
     public IActionResult ObterPorId(int id)
     {
-        var p = _service.ObterPorId(id);
-        if (p == null) return NotFound();
-        return Ok(p);
+        var profissional = _service.ObterPorId(id);
+        return profissional == null ? NotFound() : Ok(profissional);
     }
 
-    [Authorize(Policy = "Admin")]
+    [Authorize(Policy = ServiceCollectionExtensions.PoliticaAdmin)]
     [HttpPost]
-    public IActionResult Criar(ProfissionalResponseDto dto)
+    public IActionResult Criar(ProfissionalCreateDto dto)
     {
-        var created = _service.Criar(dto);
-        return CreatedAtAction(nameof(ObterPorId), new { id = created.Id }, created);
+        var criado = _service.Criar(dto);
+        return CreatedAtAction(nameof(ObterPorId), new { id = criado.Id }, criado);
     }
 
-    [Authorize(Policy = "Admin")]
+    [Authorize(Policy = ServiceCollectionExtensions.PoliticaAdmin)]
     [HttpPut]
     public IActionResult Atualizar(ProfissionalUpdateDto dto)
     {
-        var updated = _service.Atualizar(dto);
-        if (updated == null) return NotFound();
-        return Ok(updated);
+        var atualizado = _service.Atualizar(dto);
+        return atualizado == null ? NotFound() : Ok(atualizado);
     }
 
-    [Authorize(Policy = "Admin")]
+    /// <summary>Exclusão lógica: o profissional some das listas, mas o histórico de agendamentos é mantido.</summary>
+    [Authorize(Policy = ServiceCollectionExtensions.PoliticaAdmin)]
     [HttpDelete("{id}")]
-    public IActionResult Remover(int id)
-    {
-        var ok = _service.Remover(id);
-        if (!ok) return NotFound();
-        return NoContent();
-    }
+    public IActionResult Remover(int id) => _service.Remover(id) ? NoContent() : NotFound();
 }

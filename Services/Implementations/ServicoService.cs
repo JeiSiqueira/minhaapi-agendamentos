@@ -2,8 +2,6 @@ using MinhaApi.DTOs.Servico;
 using MinhaApi.Models;
 using MinhaApi.Repositories.Interfaces;
 using MinhaApi.Services.Interfaces;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace MinhaApi.Services.Implementations;
 
@@ -16,76 +14,54 @@ public class ServicoService : IServicoService
         _repository = repository;
     }
 
-    public IEnumerable<ServicoResponseDto> Listar()
+    private static ServicoResponseDto ParaDto(Servico s) => new()
     {
-        return _repository.Listar().Select(s => new ServicoResponseDto
-        {
-            Id = s.Id,
-            Nome = s.Nome,
-            Preco = s.Preco,
-            DuracaoMinutos = s.DuracaoMinutos
-        }).ToList();
-    }
+        Id = s.Id,
+        Nome = s.Nome,
+        Preco = s.Preco,
+        DuracaoMinutos = s.DuracaoMinutos
+    };
+
+    public IEnumerable<ServicoResponseDto> Listar() =>
+        _repository.Listar().Select(ParaDto).ToList();
 
     public ServicoResponseDto? ObterPorId(int id)
     {
-        var s = _repository.ObterPorId(id);
-        if (s == null) return null;
-        return new ServicoResponseDto
-        {
-            Id = s.Id,
-            Nome = s.Nome,
-            Preco = s.Preco,
-            DuracaoMinutos = s.DuracaoMinutos
-        };
+        var servico = _repository.ObterPorId(id);
+        return servico == null ? null : ParaDto(servico);
     }
 
-    public ServicoResponseDto Criar(ServicoResponseDto dto)
+    public ServicoResponseDto Criar(ServicoCreateDto dto)
     {
-        var s = new Servico
+        var servico = new Servico
         {
-            Nome = dto.Nome,
+            Nome = dto.Nome.Trim(),
             Preco = dto.Preco,
-            DuracaoMinutos = dto.DuracaoMinutos,
-            IsDeleted = false
+            DuracaoMinutos = dto.DuracaoMinutos
         };
 
-        _repository.AddAsync(s).GetAwaiter().GetResult();
-
-        return new ServicoResponseDto
-        {
-            Id = s.Id,
-            Nome = s.Nome,
-            Preco = s.Preco,
-            DuracaoMinutos = s.DuracaoMinutos
-        };
-    }
-
-    public bool Remover(int id)
-    {
-        var s = _repository.ObterPorId(id);
-        if (s == null) return false;
-        _repository.RemoveSoft(id);
-        return true;
+        _repository.Add(servico);
+        return ParaDto(servico);
     }
 
     public ServicoResponseDto? Atualizar(ServicoUpdateDto dto)
     {
-        var s = _repository.ObterPorId(dto.Id);
-        if (s == null) return null;
+        var servico = _repository.ObterPorId(dto.Id);
+        if (servico == null) return null;
 
-        s.Nome = dto.Nome;
-        s.Preco = dto.Preco;
-        s.DuracaoMinutos = dto.DuracaoMinutos;
+        servico.Nome = dto.Nome.Trim();
+        servico.Preco = dto.Preco;
+        servico.DuracaoMinutos = dto.DuracaoMinutos;
 
-        _repository.Update(s);
+        _repository.Update(servico);
+        return ParaDto(servico);
+    }
 
-        return new ServicoResponseDto
-        {
-            Id = s.Id,
-            Nome = s.Nome,
-            Preco = s.Preco,
-            DuracaoMinutos = s.DuracaoMinutos
-        };
+    public bool Remover(int id)
+    {
+        if (_repository.ObterPorId(id) == null) return false;
+
+        _repository.RemoveSoft(id);
+        return true;
     }
 }

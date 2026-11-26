@@ -1,203 +1,159 @@
-# MinhaApi — Agendamentos (Back-end)
+# MinhaApi — Agendamentos
 
-API REST para um sistema de agendamento de salão de beleza, desenvolvida em C# com .NET 8 e MySQL.
+API REST para agendamento em salão de beleza: clientes se cadastram, escolhem serviço, profissional e horário; administradores mantêm o catálogo.
 
-A API permite gerenciar usuários, serviços, profissionais e agendamentos, com arquitetura em camadas, soft delete e documentação via Swagger.
+Construída em **C# / .NET 8** com **MySQL**, autenticação **JWT** e pronta para rodar em **Docker**.
 
 > **Front-end:** [minhaapp-agendamentos](https://github.com/JeiSiqueira/minhaapp-agendamentos) (React + TypeScript)
 
-<!-- Adicione aqui uma captura de tela do Swagger:
-![Swagger](docs/swagger.png)
--->
+## Destaques
+
+- **Sem horários duplicados:** antes de gravar, a API verifica se o profissional já tem atendimento no intervalo, considerando a duração de cada serviço. A verificação e a gravação acontecem numa transação `Serializable`, para que dois pedidos simultâneos não reservem o mesmo horário.
+- **Autenticação JWT com perfis:** o cliente só vê e altera os próprios agendamentos; o administrador gerencia serviços, profissionais e usuários.
+- **Senhas com BCrypt:** contas antigas em texto puro são migradas para hash no primeiro login.
+- **"Esqueci a senha"** com código de 6 dígitos por e-mail: vale 15 minutos, é de uso único e tem limite de tentativas. A resposta é a mesma para e-mails cadastrados ou não.
+- **Proteção contra força bruta:** limite de 10 tentativas por minuto, por IP, em login, cadastro e senha.
+- **Datas em UTC** no banco e na API; o front-end converte para o fuso de quem está usando.
+- **Exclusão lógica** (`IsDeleted`) de usuários, serviços e profissionais, preservando o histórico de agendamentos.
+- **Deploy automatizado:** GitHub Actions gera a imagem Docker, publica no GHCR e atualiza a VPS, conferindo o `/health` no final.
 
 ## Tecnologias
 
-- C#
-- .NET 8
-- ASP.NET Core Web API
-- Entity Framework Core
-- MySQL
-- BCrypt
-- Swagger / OpenAPI
-- Postman
-- Git / GitHub
-
-## Funcionalidades
-
-- Cadastro e login de usuários, com senhas armazenadas como hash (BCrypt)
-- CRUD de **Usuários**, **Serviços**, **Profissionais** e **Agendamentos**
-- Soft delete (`IsDeleted`) para Usuários, Serviços e Profissionais
-- Validação das chaves estrangeiras antes de criar um agendamento (usuário, serviço e profissional precisam existir)
-- Mapeamento no EF Core (`OnModelCreating`) com nomes de tabelas e colunas em minúsculas, compatível com o schema MySQL
-- Carregamento automático de variáveis de ambiente a partir de um arquivo `.env`
-- Documentação interativa com Swagger (ambiente de desenvolvimento)
-- Coleção do Postman incluída no repositório
+| Camada | Tecnologia |
+| --- | --- |
+| API | ASP.NET Core 8 (Web API), Swagger / OpenAPI |
+| Dados | Entity Framework Core 9 + Pomelo (MySQL 8) |
+| Segurança | JWT Bearer, BCrypt, rate limiting nativo do ASP.NET Core |
+| Infra | Docker (multi-stage, imagem Alpine, usuário não-root), Docker Compose, GitHub Actions |
 
 ## Arquitetura
 
-O projeto é organizado em camadas, separando as responsabilidades da aplicação:
+Organizada em camadas, cada uma com uma responsabilidade:
 
 ```
-Controllers → Services → Repositories → DbContext (AppDbContext)
+Controllers  →  Services  →  Repositories  →  AppDbContext (EF Core)  →  MySQL
+  (HTTP)       (regras)      (acesso a dados)
 ```
 
-- **Controllers:** recebem as requisições HTTP e retornam as respostas
-- **Services:** concentram as regras de negócio e validações
-- **Repositories:** acesso aos dados
-- **AppDbContext:** configuração do EF Core e mapeamento com o MySQL
-
-## Endpoints
-
-### Usuários
-
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| GET | `/api/usuarios` | Lista usuários (não deletados) |
-| GET | `/api/usuarios/{id}` | Busca usuário por id |
-| POST | `/api/usuarios` | Cria usuário (a senha é salva como hash) |
-| POST | `/api/usuarios/login` | Valida as credenciais e retorna os dados do usuário |
-| PUT | `/api/usuarios` | Atualiza usuário |
-| DELETE | `/api/usuarios/{id}` | Soft delete (`IsDeleted = true`) |
-
-### Serviços
-
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| GET | `/api/servicos` | Lista serviços (não deletados) |
-| GET | `/api/servicos/{id}` | Busca serviço por id |
-| POST | `/api/servicos` | Cria serviço |
-| PUT | `/api/servicos` | Atualiza serviço |
-| DELETE | `/api/servicos/{id}` | Soft delete |
-
-### Profissionais
-
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| GET | `/api/profissionais` | Lista profissionais (não deletados) |
-| GET | `/api/profissionais/{id}` | Busca profissional por id |
-| POST | `/api/profissionais` | Cria profissional |
-| PUT | `/api/profissionais` | Atualiza profissional |
-| DELETE | `/api/profissionais/{id}` | Soft delete |
-
-### Agendamentos
-
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| GET | `/api/Agendamentos` | Lista agendamentos |
-| GET | `/api/Agendamentos/{id}` | Busca agendamento por id |
-| POST | `/api/Agendamentos` | Cria agendamento |
-| PUT | `/api/Agendamentos` | Atualiza agendamento |
-| DELETE | `/api/Agendamentos/{id}` | Remove agendamento |
-
-## Banco de dados
-
-- MySQL com Entity Framework Core
-- O script `sql/schema_mysql.sql` contém o DDL usado para criar o banco
-- `Usuario.Id` é do tipo `Guid` (armazenado como `binary(16)`); `Servico.Id` e `Profissional.Id` são `int`
+```
+├── Configuration/      registro de serviços (banco, JWT, CORS, Swagger, rate limit) e leitura do .env
+├── Controllers/        endpoints HTTP e regras de acesso por perfil
+├── Services/
+│   ├── Implementations/  regras de negócio (ex.: conflito de horários)
+│   ├── Interfaces/
+│   ├── Auth/             token JWT, hash de senha, redefinição de senha e envio de e-mail
+│   └── Exceptions/
+├── Repositories/       consultas e gravações com EF Core
+├── Models/             entidades
+├── DTOs/               contratos de entrada e saída da API
+├── Data/               AppDbContext e mapeamento das tabelas
+├── deploy/             compose de produção e scripts SQL do banco
+└── postman/            coleção pronta para testar a API
+```
 
 ## Como executar
 
-### Pré-requisitos
+### Com Docker (recomendado)
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download)
-- MySQL
-- Git
-
-### Passo a passo
-
-1. Clone o repositório:
+Só é preciso ter o [Docker](https://www.docker.com/) instalado:
 
 ```bash
 git clone https://github.com/JeiSiqueira/minhaapi-agendamentos.git
 cd minhaapi-agendamentos
+docker compose up --build
 ```
 
-2. Crie o banco de dados executando o script `sql/schema_mysql.sql` no MySQL.
+- **Swagger:** http://localhost:5138/swagger
+- O banco sobe com as tabelas e um catálogo de exemplo (serviços e profissionais).
+- Quem se cadastrar com `admin@exemplo.com` recebe o perfil de administrador.
+- Para recomeçar do zero: `docker compose down -v`
 
-3. Configure a conexão com o banco. A forma recomendada é criar um arquivo `.env` na raiz do projeto (já incluído no `.gitignore`):
+### Sem Docker
 
-```env
-DB_HOST=localhost
-DB_NAME=minhaapidb
-DB_USER=root
-DB_PASS=sua_senha
-```
+Pré-requisitos: [.NET 8 SDK](https://dotnet.microsoft.com/download) e MySQL 8.
 
-O `Program.cs` carrega o `.env` automaticamente, sem sobrescrever variáveis de ambiente já existentes.
+1. Crie o banco `minhaapidb` e rode os scripts de `deploy/mysql/init/` (tabelas e catálogo).
+2. Crie um arquivo `.env` na raiz (ele já está no `.gitignore`):
 
-Como alternativa, ajuste a connection string no `appsettings.json`:
+   ```env
+   DB_HOST=localhost
+   DB_NAME=minhaapidb
+   DB_USER=root
+   DB_PASS=sua_senha
+   ADMIN_EMAILS=seu@email.com
+   ```
 
-```json
-"ConnectionStrings": {
-  "DefaultConnection": "Server=localhost;Database=minhaapidb;User=root;Password=sua_senha;"
-}
-```
+3. Rode a API:
 
-> Nunca faça commit de senhas reais. Use apenas o `.env` ou variáveis de ambiente.
+   ```bash
+   dotnet run --launch-profile http
+   ```
 
-4. Execute a API:
+   O Swagger abre em http://localhost:5138/swagger.
 
-```bash
-dotnet run
-```
+## Autenticação
 
-No PowerShell, para rodar em ambiente de desenvolvimento:
+1. Cadastre-se em `POST /api/usuarios` ou entre em `POST /api/usuarios/login`. As duas rotas devolvem um `token`.
+2. Envie o token nas demais requisições: `Authorization: Bearer <token>`.
+   No Swagger, use o botão **Authorize**.
 
-```powershell
-$env:ASPNETCORE_ENVIRONMENT="Development"
-dotnet run
-```
+Os e-mails listados em `ADMIN_EMAILS` recebem o perfil **admin**.
 
-## Documentação e testes
+## Endpoints
 
-- **Swagger:** em ambiente de desenvolvimento, acesse `https://localhost:{porta}/swagger`. A porta aparece na saída do `dotnet run`.
-- **Postman:** importe a coleção `postman/MinhaApi.postman_collection.json` e altere a variável `baseUrl`, se necessário.
+| Método | Rota | Acesso | Descrição |
+| --- | --- | --- | --- |
+| POST | `/api/usuarios` | público | Cadastro (já devolve o token) |
+| POST | `/api/usuarios/login` | público | Login |
+| POST | `/api/usuarios/esqueci-senha` | público | Envia código de redefinição por e-mail |
+| POST | `/api/usuarios/redefinir-senha` | público | Troca a senha com o código |
+| GET / PUT / DELETE | `/api/usuarios/{id}` | próprio usuário ou admin | Dados da conta |
+| GET | `/api/usuarios` | admin | Lista usuários |
+| GET | `/api/servicos`, `/api/servicos/{id}` | público | Catálogo de serviços |
+| POST / PUT / DELETE | `/api/servicos` | admin | Mantém o catálogo |
+| GET | `/api/profissionais`, `/api/profissionais/{id}` | público | Equipe |
+| POST / PUT / DELETE | `/api/profissionais` | admin | Mantém a equipe |
+| GET | `/api/agendamentos` | logado | Meus agendamentos (admin: todos) |
+| GET | `/api/agendamentos/ocupados` | logado | Horários ocupados de um profissional |
+| POST / PUT / DELETE | `/api/agendamentos` | dono ou admin | Agenda, remarca e cancela |
+| GET | `/health` | público | Situação da API e do banco |
 
-### Fluxo para testar um agendamento
+Respostas de erro seguem os códigos HTTP: `400` dados inválidos ou data passada, `401` sem login, `403` sem permissão, `404` não encontrado, `409` horário ocupado ou e-mail já cadastrado, `429` muitas tentativas.
 
-1. Crie um usuário, um serviço e um profissional
-2. Use os IDs retornados para criar o agendamento (a API valida as chaves estrangeiras antes de inserir)
+## Testando com Postman
 
-## Melhorias futuras
+Importe `postman/MinhaApi.postman_collection.json`. Ao rodar **Cadastrar** ou **Login**, o token é salvo automaticamente e usado nas outras requisições.
 
-- Testes automatizados (xUnit)
-- EF Core Migrations
+## Configuração
+
+| Variável | Descrição |
+| --- | --- |
+| `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` | Conexão com o MySQL (ou `DEFAULT_CONNECTION` com a connection string completa) |
+| `JWT_KEY` | Chave de assinatura do JWT, com no mínimo 32 caracteres. Obrigatória fora de Development |
+| `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_EXPIRATION_HOURS` | Opcionais (padrão: 8 horas de validade) |
+| `ADMIN_EMAILS` | E-mails com perfil admin, separados por vírgula |
+| `CORS_ORIGINS` | Origens do front-end permitidas, separadas por vírgula |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Envio do código de "esqueci a senha". Sem SMTP, em Development o código aparece no log da API |
+| `MYSQL_SERVER_VERSION` | Opcional: fixa a versão do MySQL e evita a detecção automática no start |
+
+## Deploy
+
+A cada push na `master`, o workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
+
+1. gera a imagem de produção (`Dockerfile`, target `final`) e publica no GitHub Container Registry;
+2. copia `deploy/docker-compose.prod.yml` para a VPS e grava as credenciais a partir dos *secrets* do GitHub;
+3. atualiza o container da API e espera o healthcheck (`/health`, que também testa o banco).
+
+Em pull requests o workflow só compila a imagem, sem publicar. Para voltar a uma versão anterior, rode o workflow manualmente informando a tag (SHA do commit).
+
+Em produção, a API e o MySQL ficam numa rede Docker interna e o HTTPS é feito por um proxy reverso (Caddy).
+
+## Próximos passos
+
+- Testes automatizados (xUnit) para as regras de agendamento
+- EF Core Migrations no lugar dos scripts SQL
 
 ## Autora
 
 **Jeimili Siqueira Mendes**
-[GitHub](https://github.com/JeiSiqueira) | [LinkedIn](https://www.linkedin.com/in/jeimili-siqueira)
-
-Projeto desenvolvido para estudo, prática e construção de portfólio profissional, com foco em APIs REST com C# e .NET e integração com banco de dados relacional.
-
----
-
-## Produção (Docker + GitHub Actions)
-
-A API roda em produção em `https://api-agendamento.jeimilimendes.com.br`, junto com o MySQL,
-na mesma VPS do portfólio (pasta `~/agendamento`, projeto Compose `agendamento`).
-
-| Arquivo | Para quê |
-| --- | --- |
-| `Dockerfile` (target `final`) | Imagem de runtime .NET 8 Alpine, usuário não-root, healthcheck em `/health` |
-| `deploy/docker-compose.prod.yml` | MySQL + API + frontend em produção (HTTPS pelo Caddy do portfólio, rede `edge`) |
-| `deploy/mysql/init/` | Schema e catálogo inicial, aplicados só na primeira subida do banco |
-| `.github/workflows/deploy.yml` | Build, push para o GHCR e deploy na VPS a cada push na `master` |
-
-Variáveis de ambiente da API:
-
-| Variável | Descrição |
-| --- | --- |
-| `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` | Conexão com o MySQL (ou `DEFAULT_CONNECTION`) |
-| `JWT_KEY` | Chave de assinatura do JWT (mínimo 32 caracteres, obrigatória fora de Development) |
-| `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_EXPIRATION_HOURS` | Opcionais |
-| `ADMIN_EMAILS` | E-mails com perfil admin (separados por vírgula) |
-| `CORS_ORIGINS` | Origens permitidas (separadas por vírgula) |
-| `MYSQL_SERVER_VERSION` | Opcional: fixa a versão do MySQL (evita autodetecção no start) |
-
-Secrets do GitHub usados pelo workflow: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`
-(opcionais `VPS_PORT`, `VPS_FINGERPRINT`), `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`,
-`JWT_KEY` e, opcionalmente, `ADMIN_EMAILS`.
-
-> A senha do root do MySQL só é aplicada na primeira inicialização do volume `db_data`.
-> Não rode `docker compose down -v` em produção: isso apaga o banco.
+[GitHub](https://github.com/JeiSiqueira) · [LinkedIn](https://www.linkedin.com/in/jeimili-siqueira)

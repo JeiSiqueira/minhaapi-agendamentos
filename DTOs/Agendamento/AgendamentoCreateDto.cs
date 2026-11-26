@@ -1,12 +1,12 @@
-﻿using System;
+﻿namespace MinhaApi.DTOs.Agendamento;
 
-namespace MinhaApi.DTOs.Agendamento
+public class AgendamentoCreateDto
 {
-    public class AgendamentoCreateDto
-    {
-        public Guid UsuarioId { get; set; }
-        public int ServicoId { get; set; }
-        public int ProfissionalId { get; set; }
-        public DateTime Data { get; set; }
-    }
+    /// <summary>Usado só por administradores; para clientes a API usa o usuário do token.</summary>
+    public Guid UsuarioId { get; set; }
+    public int ServicoId { get; set; }
+    public int ProfissionalId { get; set; }
+
+    /// <summary>Início do atendimento. Envie em UTC (ex.: 2026-11-26T20:00:00Z).</summary>
+    public DateTime Data { get; set; }
 }

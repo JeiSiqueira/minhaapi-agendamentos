@@ -2,8 +2,6 @@ using MinhaApi.DTOs.Profissional;
 using MinhaApi.Models;
 using MinhaApi.Repositories.Interfaces;
 using MinhaApi.Services.Interfaces;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace MinhaApi.Services.Implementations;
 
@@ -16,64 +14,41 @@ public class ProfissionalService : IProfissionalService
         _repository = repository;
     }
 
-    public IEnumerable<ProfissionalResponseDto> Listar()
-    {
-        return _repository.Listar().Select(p => new ProfissionalResponseDto
-        {
-            Id = p.Id,
-            Nome = p.Nome
-        }).ToList();
-    }
+    private static ProfissionalResponseDto ParaDto(Profissional p) => new() { Id = p.Id, Nome = p.Nome };
+
+    public IEnumerable<ProfissionalResponseDto> Listar() =>
+        _repository.Listar().Select(ParaDto).ToList();
 
     public ProfissionalResponseDto? ObterPorId(int id)
     {
-        var p = _repository.ObterPorId(id);
-        if (p == null) return null;
-        return new ProfissionalResponseDto
-        {
-            Id = p.Id,
-            Nome = p.Nome
-        };
+        var profissional = _repository.ObterPorId(id);
+        return profissional == null ? null : ParaDto(profissional);
     }
 
-    public ProfissionalResponseDto Criar(ProfissionalResponseDto dto)
+    public ProfissionalResponseDto Criar(ProfissionalCreateDto dto)
     {
-        var p = new Profissional
-        {
-            Nome = dto.Nome,
-            IsDeleted = false
-        };
+        var profissional = new Profissional { Nome = dto.Nome.Trim() };
 
-        _repository.AddAsync(p).GetAwaiter().GetResult();
-
-        return new ProfissionalResponseDto
-        {
-            Id = p.Id,
-            Nome = p.Nome
-        };
-    }
-
-    public bool Remover(int id)
-    {
-        var p = _repository.ObterPorId(id);
-        if (p == null) return false;
-        _repository.RemoveSoft(id);
-        return true;
+        _repository.Add(profissional);
+        return ParaDto(profissional);
     }
 
     public ProfissionalResponseDto? Atualizar(ProfissionalUpdateDto dto)
     {
-        var p = _repository.ObterPorId(dto.Id);
-        if (p == null) return null;
+        var profissional = _repository.ObterPorId(dto.Id);
+        if (profissional == null) return null;
 
-        p.Nome = dto.Nome;
+        profissional.Nome = dto.Nome.Trim();
 
-        _repository.Update(p);
+        _repository.Update(profissional);
+        return ParaDto(profissional);
+    }
 
-        return new ProfissionalResponseDto
-        {
-            Id = p.Id,
-            Nome = p.Nome
-        };
+    public bool Remover(int id)
+    {
+        if (_repository.ObterPorId(id) == null) return false;
+
+        _repository.RemoveSoft(id);
+        return true;
     }
 }

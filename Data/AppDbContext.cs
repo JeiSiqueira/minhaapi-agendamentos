@@ -14,7 +14,7 @@ public class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Map entities to lowercase table names
+        // Tabelas e colunas em minúsculas, como no schema MySQL (deploy/mysql/init/01-schema.sql)
         modelBuilder.Entity<Usuario>(entity =>
         {
             entity.ToTable("usuarios");
@@ -48,7 +48,13 @@ public class AppDbContext : DbContext
             entity.ToTable("agendamentos");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id").HasColumnType("binary(16)");
-            entity.Property(e => e.Data).HasColumnName("data").HasColumnType("datetime(6)").IsRequired();
+            // A coluna guarda o horário em UTC, mas o MySQL não grava o fuso: ao ler, marcamos
+            // o valor como UTC para o JSON sair com "Z" (ex.: 2026-11-26T20:00:00Z) e o
+            // navegador converter para o horário local de quem está vendo.
+            entity.Property(e => e.Data).HasColumnName("data").HasColumnType("datetime(6)").IsRequired()
+                .HasConversion(
+                    v => v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : v,
+                    v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
 
             entity.Property(e => e.UsuarioId).HasColumnName("usuarioid").HasColumnType("binary(16)").IsRequired();
             entity.HasOne(e => e.Usuario).WithMany().HasForeignKey(e => e.UsuarioId).HasConstraintName("fk_agendamentos_usuarios");

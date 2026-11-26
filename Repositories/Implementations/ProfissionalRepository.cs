@@ -1,10 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using MinhaApi.Data;
 using MinhaApi.Models;
 using MinhaApi.Repositories.Interfaces;
-using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace MinhaApi.Repositories.Implementations;
 
@@ -17,34 +14,33 @@ public class ProfissionalRepository : IProfissionalRepository
         _context = context;
     }
 
-    public IEnumerable<Profissional> Listar()
-    {
-        return _context.Profissionais.Where(p => !p.IsDeleted).AsNoTracking().ToList();
-    }
+    public IEnumerable<Profissional> Listar() =>
+        _context.Profissionais.Where(p => !p.IsDeleted).AsNoTracking().ToList();
 
     public Profissional? ObterPorId(int id)
     {
-        var p = _context.Profissionais.Find(id);
-        return p != null && !p.IsDeleted ? p : null;
+        var profissional = _context.Profissionais.Find(id);
+        return profissional is { IsDeleted: false } ? profissional : null;
     }
 
-    public async Task AddAsync(Profissional profissional)
+    public void Add(Profissional profissional)
     {
         _context.Profissionais.Add(profissional);
-        await _context.SaveChangesAsync();
-    }
-
-    public void RemoveSoft(int id)
-    {
-        var p = _context.Profissionais.Find(id);
-        if (p == null) return;
-        p.IsDeleted = true;
         _context.SaveChanges();
     }
 
     public void Update(Profissional profissional)
     {
         _context.Profissionais.Update(profissional);
+        _context.SaveChanges();
+    }
+
+    public void RemoveSoft(int id)
+    {
+        var profissional = _context.Profissionais.Find(id);
+        if (profissional == null) return;
+
+        profissional.IsDeleted = true;
         _context.SaveChanges();
     }
 }

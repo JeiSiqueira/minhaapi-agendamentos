@@ -1,10 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using MinhaApi.Configuration;
 using MinhaApi.DTOs.Servico;
 using MinhaApi.Services.Interfaces;
 
 namespace MinhaApi.Controllers;
 
+/// <summary>Serviços oferecidos. Leitura pública; cadastro e alterações só para administradores.</summary>
 [ApiController]
 [Route("api/servicos")]
 public class ServicosController : ControllerBase
@@ -22,34 +24,28 @@ public class ServicosController : ControllerBase
     [HttpGet("{id}")]
     public IActionResult ObterPorId(int id)
     {
-        var s = _service.ObterPorId(id);
-        if (s == null) return NotFound();
-        return Ok(s);
+        var servico = _service.ObterPorId(id);
+        return servico == null ? NotFound() : Ok(servico);
     }
 
-    [Authorize(Policy = "Admin")]
+    [Authorize(Policy = ServiceCollectionExtensions.PoliticaAdmin)]
     [HttpPost]
-    public IActionResult Criar(ServicoResponseDto dto)
+    public IActionResult Criar(ServicoCreateDto dto)
     {
-        var created = _service.Criar(dto);
-        return CreatedAtAction(nameof(ObterPorId), new { id = created.Id }, created);
+        var criado = _service.Criar(dto);
+        return CreatedAtAction(nameof(ObterPorId), new { id = criado.Id }, criado);
     }
 
-    [Authorize(Policy = "Admin")]
+    [Authorize(Policy = ServiceCollectionExtensions.PoliticaAdmin)]
     [HttpPut]
     public IActionResult Atualizar(ServicoUpdateDto dto)
     {
-        var updated = _service.Atualizar(dto);
-        if (updated == null) return NotFound();
-        return Ok(updated);
+        var atualizado = _service.Atualizar(dto);
+        return atualizado == null ? NotFound() : Ok(atualizado);
     }
 
-    [Authorize(Policy = "Admin")]
+    /// <summary>Exclusão lógica: o serviço some das listas, mas o histórico de agendamentos é mantido.</summary>
+    [Authorize(Policy = ServiceCollectionExtensions.PoliticaAdmin)]
     [HttpDelete("{id}")]
-    public IActionResult Remover(int id)
-    {
-        var ok = _service.Remover(id);
-        if (!ok) return NotFound();
-        return NoContent();
-    }
+    public IActionResult Remover(int id) => _service.Remover(id) ? NoContent() : NotFound();
 }

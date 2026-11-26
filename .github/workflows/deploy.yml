@@ -19,6 +19,8 @@
 #   MYSQL_ROOT_PASSWORD               senha do root do MySQL
 #   JWT_KEY                           chave de assinatura do JWT (>= 32 caracteres)
 #   ADMIN_EMAILS                      opcional: e-mails com perfil admin (separados por vírgula)
+#   SMTP_HOST, SMTP_PORT, SMTP_USER,  opcionais: envio do código de "esqueci a senha".
+#   SMTP_PASS, SMTP_FROM              Sem SMTP_HOST o e-mail não é enviado.
 name: Deploy API
 
 on:
@@ -119,13 +121,18 @@ jobs:
           DB_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
           JWT_KEY: ${{ secrets.JWT_KEY }}
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
           fingerprint: ${{ secrets.VPS_FINGERPRINT }}
-          envs: IMAGE,GHCR_USER,GHCR_TOKEN,APP_DIR,DB_NAME,DB_USER,DB_PASSWORD,DB_ROOT_PASSWORD,JWT_KEY,ADMIN_EMAILS
+          envs: IMAGE,GHCR_USER,GHCR_TOKEN,APP_DIR,DB_NAME,DB_USER,DB_PASSWORD,DB_ROOT_PASSWORD,JWT_KEY,ADMIN_EMAILS,SMTP_HOST,SMTP_PORT,SMTP_USER,SMTP_PASS,SMTP_FROM
           script: |
             set -eu
             cd "$HOME/$APP_DIR"
@@ -144,6 +151,11 @@ jobs:
               "$DB_NAME" "$DB_USER" "$DB_PASSWORD" "$DB_ROOT_PASSWORD" > .env.db
             printf 'DB_NAME=%s\nDB_USER=%s\nDB_PASS=%s\nJWT_KEY=%s\nADMIN_EMAILS=%s\n' \
               "$DB_NAME" "$DB_USER" "$DB_PASSWORD" "$JWT_KEY" "${ADMIN_EMAILS:-}" > .env.api
+            # SMTP é opcional: só grava as variáveis que tiverem valor
+            for v in SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_FROM; do
+              eval "val=\${$v:-}"
+              [ -z "$val" ] || printf '%s=%s\n' "$v" "$val" >> .env.api
+            done
 
             # Versão em uso fica gravada no .env (reinícios do servidor mantêm a mesma imagem)
             touch .env

@@ -65,4 +65,7 @@ public static class ClaimsPrincipalExtensions
         var sub = user.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
         return Guid.TryParse(sub, out var id) ? id : null;
     }
+
+    /// <summary>Usuário com perfil "admin" (e-mail listado em ADMIN_EMAILS).</summary>
+    public static bool EhAdmin(this ClaimsPrincipal user) => user.IsInRole("admin");
 }

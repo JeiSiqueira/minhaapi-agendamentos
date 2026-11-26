@@ -7,6 +7,6 @@ public class Servico
     public decimal Preco { get; set; }
     public int DuracaoMinutos { get; set; }
 
-    // Soft delete flag
+    /// <summary>Exclusão lógica: o registro continua no banco para manter o histórico de agendamentos.</summary>
     public bool IsDeleted { get; set; }
 }

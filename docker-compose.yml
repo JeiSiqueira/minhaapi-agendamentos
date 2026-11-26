@@ -1,0 +1,51 @@
+# Ambiente local completo (API + MySQL) com um comando:
+#
+#   docker compose up --build
+#
+#   Swagger: http://localhost:5138/swagger
+#   Health:  http://localhost:5138/health
+#
+# O banco sobe com o schema e um catálogo de exemplo (deploy/mysql/init).
+# Para recomeçar do zero: docker compose down -v
+name: minhaapi
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root_local_123
+      MYSQL_DATABASE: minhaapidb
+      MYSQL_USER: minhaapi
+      MYSQL_PASSWORD: minhaapi_local_123
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./deploy/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  api:
+    build:
+      context: .
+      target: final
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development # liga o Swagger e usa uma chave JWT local
+      DB_HOST: db
+      DB_NAME: minhaapidb
+      DB_USER: minhaapi
+      DB_PASS: minhaapi_local_123
+      MYSQL_SERVER_VERSION: "8.4.0"
+      # E-mails que recebem perfil de administrador (podem criar serviços e profissionais)
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-admin@exemplo.com}
+    ports:
+      - "${API_PORT:-5138}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:
