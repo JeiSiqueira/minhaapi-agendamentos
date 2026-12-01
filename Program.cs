@@ -19,6 +19,9 @@ builder.Services
 
 var app = builder.Build();
 
+// Serviços e profissionais iniciais (só quando as tabelas estão vazias)
+await app.SemearDadosIniciaisAsync();
+
 app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
