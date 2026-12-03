@@ -124,12 +124,18 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// "Esqueci a senha": com SMTP_HOST definido o código vai por e-mail;
-    /// sem ele, aparece no log (somente em Development).
+    /// "Esqueci a senha": com SMTP_HOST definido o link vai por e-mail;
+    /// sem ele, o e-mail aparece no log (somente em Development).
+    /// O link aponta para FRONTEND_URL (padrão: a primeira origem de CORS_ORIGINS).
     /// </summary>
     public static IServiceCollection AddRedefinicaoDeSenha(this IServiceCollection services)
     {
         services.AddMemoryCache();
+
+        var frontendUrl = Env("FRONTEND_URL");
+        if (string.IsNullOrWhiteSpace(frontendUrl))
+            frontendUrl = Lista(Env("CORS_ORIGINS") ?? "http://localhost:5173").FirstOrDefault() ?? "http://localhost:5173";
+        services.AddSingleton(new PasswordResetOptions { FrontendUrl = frontendUrl });
 
         var smtp = SmtpOptions.FromEnvironment();
         if (smtp != null)

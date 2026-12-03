@@ -205,7 +205,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"codigo\": \"000000\",\n  \"novaSenha\": \"novaSenha123\"\n}",
+              "raw": "{\n  \"token\": \"<token do link recebido por e-mail>\",\n  \"novaSenha\": \"novaSenha123\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

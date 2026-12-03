@@ -11,7 +11,7 @@ Construída em **C# / .NET 8** com **MySQL**, autenticação **JWT** e pronta pa
 - **Sem horários duplicados:** antes de gravar, a API verifica se o profissional já tem atendimento no intervalo, considerando a duração de cada serviço. A verificação e a gravação acontecem numa transação `Serializable`, para que dois pedidos simultâneos não reservem o mesmo horário.
 - **Autenticação JWT com perfis:** o cliente só vê e altera os próprios agendamentos; o administrador gerencia serviços, profissionais e usuários.
 - **Senhas com BCrypt:** contas antigas em texto puro são migradas para hash no primeiro login.
-- **"Esqueci a senha"** com código de 6 dígitos por e-mail: vale 15 minutos, é de uso único e tem limite de tentativas. A resposta é a mesma para e-mails cadastrados ou não.
+- **"Esqueci a senha"** com link por e-mail (mesmo padrão do Controle Financeiro): o link vale 30 minutos e é de uso único. O token é assinado (HMAC), não precisa de tabela no banco e continua valendo se a API reiniciar; deixa de valer assim que a senha é trocada. A resposta é a mesma para e-mails cadastrados ou não.
 - **Proteção contra força bruta:** limite de 10 tentativas por minuto, por IP, em login, cadastro e senha.
 - **Datas em UTC** no banco e na API; o front-end converte para o fuso de quem está usando.
 - **Exclusão lógica** (`IsDeleted`) de usuários, serviços e profissionais, preservando o histórico de agendamentos.
@@ -105,8 +105,8 @@ Os e-mails listados em `ADMIN_EMAILS` recebem o perfil **admin**.
 | --- | --- | --- | --- |
 | POST | `/api/usuarios` | público | Cadastro (já devolve o token) |
 | POST | `/api/usuarios/login` | público | Login |
-| POST | `/api/usuarios/esqueci-senha` | público | Envia código de redefinição por e-mail |
-| POST | `/api/usuarios/redefinir-senha` | público | Troca a senha com o código |
+| POST | `/api/usuarios/esqueci-senha` | público | Envia o link de redefinição por e-mail |
+| POST | `/api/usuarios/redefinir-senha` | público | Troca a senha com o token do link (`{ token, novaSenha }`) |
 | GET / PUT / DELETE | `/api/usuarios/{id}` | próprio usuário ou admin | Dados da conta |
 | GET | `/api/usuarios` | admin | Lista usuários |
 | GET | `/api/servicos`, `/api/servicos/{id}` | público | Catálogo de serviços |
@@ -133,7 +133,8 @@ Importe `postman/MinhaApi.postman_collection.json`. Ao rodar **Cadastrar** ou **
 | `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_EXPIRATION_HOURS` | Opcionais (padrão: 8 horas de validade) |
 | `ADMIN_EMAILS` | E-mails com perfil admin, separados por vírgula |
 | `CORS_ORIGINS` | Origens do front-end permitidas, separadas por vírgula |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Envio do código de "esqueci a senha". Sem SMTP, em Development o código aparece no log da API |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Envio do link de "esqueci a senha" (produção: Brevo, `smtp-relay.brevo.com`, porta 587). Sem SMTP, em Development o e-mail com o link aparece no log da API |
+| `FRONTEND_URL` | Endereço do site usado no link do e-mail. Padrão: a primeira origem de `CORS_ORIGINS` |
 | `MYSQL_SERVER_VERSION` | Opcional: fixa a versão do MySQL e evita a detecção automática no start |
 
 ## Deploy

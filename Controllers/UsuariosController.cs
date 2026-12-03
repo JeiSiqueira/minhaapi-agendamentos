@@ -63,7 +63,7 @@ public class UsuariosController : ControllerBase
     }
 
     /// <summary>
-    /// Envia um código de 6 dígitos para o e-mail, se ele estiver cadastrado.
+    /// Envia um link de redefinição para o e-mail, se ele estiver cadastrado.
     /// A resposta é sempre a mesma, para não revelar quais e-mails existem.
     /// </summary>
     [AllowAnonymous]
@@ -75,10 +75,10 @@ public class UsuariosController : ControllerBase
             return BadRequest(new { message = "Informe o e-mail." });
 
         await reset.SolicitarAsync(dto.Email);
-        return Ok(new { message = "Se o e-mail estiver cadastrado, você vai receber um código para redefinir a senha." });
+        return Ok(new { message = "Se o e-mail estiver cadastrado, você vai receber um link para redefinir a senha." });
     }
 
-    /// <summary>Troca a senha usando o código recebido por e-mail.</summary>
+    /// <summary>Troca a senha usando o token do link recebido por e-mail.</summary>
     [AllowAnonymous]
     [EnableRateLimiting(ServiceCollectionExtensions.LimiteAutenticacao)]
     [HttpPost("redefinir-senha")]
@@ -87,9 +87,9 @@ public class UsuariosController : ControllerBase
         if (SenhaCurta(dto.NovaSenha))
             return BadRequest(new { message = $"A senha deve ter pelo menos {TamanhoMinimoSenha} caracteres." });
 
-        return await reset.RedefinirAsync(dto.Email, dto.Codigo, dto.NovaSenha)
+        return await reset.RedefinirAsync(dto.Token, dto.NovaSenha)
             ? Ok(new { message = "Senha alterada. Você já pode entrar com a nova senha." })
-            : BadRequest(new { message = "Código inválido ou expirado. Peça um novo código." });
+            : BadRequest(new { message = "Link inválido ou expirado. Peça um novo link de redefinição." });
     }
 
     /// <summary>Lista todos os usuários (somente administradores).</summary>

@@ -5,7 +5,8 @@ namespace MinhaApi.Services.Auth;
 
 public interface IEmailSender
 {
-    Task EnviarAsync(string para, string assunto, string corpo);
+    /// <summary>Envia o e-mail. Com <paramref name="html"/>, vai em HTML com o texto como alternativa.</summary>
+    Task EnviarAsync(string para, string assunto, string corpo, string? html = null);
 }
 
 /// <summary>Configuração SMTP lida das variáveis de ambiente SMTP_*.</summary>
@@ -45,7 +46,7 @@ public class SmtpEmailSender : IEmailSender
         _options = options;
     }
 
-    public async Task EnviarAsync(string para, string assunto, string corpo)
+    public async Task EnviarAsync(string para, string assunto, string corpo, string? html = null)
     {
         using var client = new SmtpClient(_options.Host, _options.Port)
         {
@@ -54,7 +55,13 @@ public class SmtpEmailSender : IEmailSender
                 ? null
                 : new NetworkCredential(_options.User, _options.Password)
         };
-        using var message = new MailMessage(_options.From, para, assunto, corpo);
+        using var message = new MailMessage(_options.From, para, assunto, corpo)
+        {
+            BodyEncoding = System.Text.Encoding.UTF8,
+            SubjectEncoding = System.Text.Encoding.UTF8
+        };
+        if (html != null)
+            message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(html, System.Text.Encoding.UTF8, "text/html"));
         await client.SendMailAsync(message);
     }
 }
@@ -75,7 +82,7 @@ public class LogEmailSender : IEmailSender
         _env = env;
     }
 
-    public Task EnviarAsync(string para, string assunto, string corpo)
+    public Task EnviarAsync(string para, string assunto, string corpo, string? html = null)
     {
         if (_env.IsDevelopment())
             _logger.LogWarning("SMTP não configurado. E-mail para {Para} | {Assunto}\n{Corpo}", para, assunto, corpo);
